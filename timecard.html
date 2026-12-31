@@ -50,11 +50,12 @@ aside button{margin:auto 0 0;background:transparent;border-color:#FBF3E4;color:#
 #msg{position:fixed;inset:0;background:var(--cream);display:none;align-items:center;justify-content:center;text-align:center;font-size:54px;font-weight:900;line-height:1.6;padding:30px;white-space:pre-line}
 @media(max-width:900px){.wrap{display:block}aside{width:auto}aside .clock{font-size:70px}aside button{margin-top:16px}}
 #done{position:fixed;inset:0;background:var(--cream);display:none;flex-direction:column;align-items:center;justify-content:center;gap:2.5vh;text-align:center;padding:2vh 3vw;overflow:hidden}
-#done .nm{font-size:min(10vh,80px);font-weight:900;line-height:1.2}
-#done .tm{font-size:min(7.5vh,58px);font-weight:900;line-height:1.2}#done .tm span{color:var(--terra)}
+#done .nm{font-size:min(10vh,80px,13vw);font-weight:900;line-height:1.2}
+#done .tm{font-size:min(7.5vh,58px,7.6vw);font-weight:900;line-height:1.3;white-space:nowrap}#done .tm span{color:var(--terra)}
 #done .mid{display:flex;align-items:center;justify-content:center;gap:3vw;width:100%}
-.hanko{width:min(19vw,27vh);height:min(19vw,27vh);flex:none;border:10px solid #C0311B;outline:3px solid #C0311B;outline-offset:-20px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#C0311B;font:800 min(6.6vw,9.4vh) 'Shippori Mincho B1','Hiragino Mincho ProN',serif;white-space:nowrap;transform:rotate(-11deg);animation:stamp .35s .15s cubic-bezier(.3,1.6,.5,1) both}
-@keyframes stamp{from{opacity:0;transform:rotate(-11deg) scale(2.4)}to{opacity:1;transform:rotate(-11deg) scale(1)}}
+.hanko{width:min(21vw,29vh);height:min(21vw,29vh);flex:none;color:#C0311B;overflow:visible;transform:rotate(-8deg);animation:stamp .35s .15s cubic-bezier(.3,1.6,.5,1) both}
+.hanko text{font:800 46px 'Shippori Mincho B1','Hiragino Mincho ProN',serif;fill:currentColor}
+@keyframes stamp{from{opacity:0;transform:rotate(-8deg) scale(2.4)}to{opacity:1;transform:rotate(-8deg) scale(1)}}
 .logo{position:relative;width:min(38vw,50vh);height:min(38vw,50vh);flex:none}
 .logo canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 .logo canvas.pop{animation:pop .5s .5s cubic-bezier(.3,1.7,.5,1) both}
@@ -64,6 +65,10 @@ aside button{margin:auto 0 0;background:transparent;border-color:#FBF3E4;color:#
 .count.full b{color:var(--terra);font-size:min(5.6vw,70px)}
 .word{width:86%;border-top:3px solid var(--olive);border-bottom:3px solid var(--olive);padding:1.8vh 10px;font-size:min(4.6vh,36px);font-weight:700}
 #done .hint{font-size:17px;color:#6B5F50}
+#done .thanks{font-size:min(9vh,72px,9vw);font-weight:900;color:var(--terra);white-space:nowrap}
+#done .hours{font-size:min(5vh,38px,5.5vw);font-weight:700;border-top:3px solid var(--olive);border-bottom:3px solid var(--olive);padding:1.8vh 30px;white-space:nowrap}
+#done .hours b{font-size:1.5em;font-weight:900;color:var(--olive)}
+.name:disabled{opacity:.6}
 </style></head><body>
 <div id="app"><main>読み込み中…</main></div>
 <div id="msg" onclick="this.style.display='none'"></div>
@@ -809,12 +814,31 @@ function page(title, buttons, body) { $('app').innerHTML = '<header><span class=
 /* ---- 打刻 ---- */
 var KEY_NAME = 'cocinaTimecardKey', key = '';
 try { key = localStorage.getItem(KEY_NAME) || ''; } catch (e) {}
+var HOME_NAME = 'cocinaTimecardHome', pending = {}, shown = 0;
+// サーバーの一覧を反映する。記録中の人は、画面側の状態を残す
+function setHome(x) {
+  if (home) x.staff = x.staff.map(function (s) {
+    return pending[s.id] ? home.staff.filter(function (o) { return o.id === s.id; })[0] || s : s;
+  });
+  home = x;
+  try { localStorage.setItem(HOME_NAME, JSON.stringify(x)); } catch (e) {}
+}
 function loadHome() {
   auth = null; screenName = 'home';
   if (!key) return askKey('');
-  show('お待ちください…');
-  api('getHome', [key], function (h) { $('msg').style.display = 'none'; home = h; drawHome(); },
-    function (e) { $('msg').style.display = 'none'; askKey(String(e.message || e).replace(/^Error: /, '')); });
+  // 前回の一覧があればすぐ出して、裏で最新にする
+  if (!home) try { home = JSON.parse(localStorage.getItem(HOME_NAME)); } catch (e) {}
+  if (home) drawHome(); else show('お待ちください…');
+  api('getHome', [key], function (x) {
+    if (!home) $('msg').style.display = 'none';
+    setHome(x);
+    if (screenName === 'home') drawHome();
+  }, function (e) {
+    var t = String(e.message || e).replace(/^Error: /, '');
+    if (/合言葉/.test(t)) { $('msg').style.display = 'none'; askKey(t); }
+    else if (home) show(t + '\n（画面を押すと閉じます）');
+    else { $('msg').style.display = 'none'; askKey(t); }
+  });
 }
 function askKey(message) {
   screenName = 'key';
@@ -826,7 +850,7 @@ function saveKey() {
   call('getHome', [k], function (h) {
     key = k;
     try { localStorage.setItem(KEY_NAME, k); } catch (e) {}
-    home = h; drawHome();
+    setHome(h); drawHome();
   });
 }
 function side(body) {
@@ -844,7 +868,8 @@ function drawHome() {
   $('app').innerHTML = '<div class="wrap">' + side('<div class="guide">自分の名前を<br>押してください</div><button onclick="login()">社員用</button>') +
     '<div class="stage"><div class="grid">' + home.staff.map(function (s, i) {
       var label = s.state === 'work' ? '出勤中<span>' + s.since + '〜</span>' : s.state === 'break' ? '休憩中' : '';
-      return '<button class="name ' + s.state + '" onclick="person(' + i + ')"><b>' + esc(s.name) + '</b><small>' + label + '</small></button>';
+      if (pending[s.id]) label = '記録中…';
+      return '<button class="name ' + s.state + '"' + (pending[s.id] ? ' disabled' : '') + ' onclick="person(' + i + ')"><b>' + esc(s.name) + '</b><small>' + label + '</small></button>';
     }).join('') + '</div>' + (home.staff.length ? '' : '<p>「社員用」からスタッフを登録してください。</p>') + '</div></div>';
   tick();
 }
@@ -859,12 +884,28 @@ function person(i) {
     '</div><p class="note">押し間違えたときは、社員に声をかけてください。</p></div></div>';
   tick();
 }
+var ACTION = { 'in': '出勤', out: '退勤', breakStart: '休憩開始', breakEnd: '休憩終了' };
+// 押したらすぐ画面を出して、記録は裏で送る。失敗したときは閉じるまで大きく知らせる
 function doPunch(id, action) {
-  call('punch', [key, id, action], function (r) {
-    home = r.home; drawHome();
-    if (r.fun) return showDone(id, r.time, r.fun);
-    var name = home.staff.filter(function (s) { return s.id === id; })[0].name;
-    show(name + '\n' + r.time + ' ' + { 'in': '出勤', out: '退勤', breakStart: '休憩開始', breakEnd: '休憩終了' }[action] + 'しました', 3000);
+  if (pending[id]) return;
+  var s = home.staff.filter(function (x) { return x.id === id; })[0];
+  var d = new Date(), time = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  var token = ++shown;
+  pending[id] = true;
+  s.state = { 'in': 'work', out: 'off', breakStart: 'break', breakEnd: 'work' }[action];
+  if (action === 'in') s.since = time.replace(/^0/, '');
+  drawHome();
+  showDone(s.name, time, action);
+  api('punch', [key, id, action], function (r) {
+    delete pending[id];
+    setHome(r.home);
+    if (screenName === 'home') drawHome();
+    if (token === shown) finishDone(action, r);
+  }, function (e) {
+    delete pending[id];
+    if (token === shown) closeDone();
+    show('記録できませんでした\n' + s.name + '　' + ACTION[action] + '\n' + String(e.message || e).replace(/^Error: /, '') + '\n（画面を押して、名前の画面で確かめてください）');
+    api('getHome', [key], function (x) { setHome(x); if (screenName === 'home') drawHome(); }, function () {});
   });
 }
 
@@ -902,18 +943,37 @@ function center(stage) {
   for (var i = 0; i < n * n; i++) if (Math.round(logo.part[i * 4] / 20) === stage) { x += i % n; y += Math.floor(i / n); c++; }
   return (x / c / n * 100) + '% ' + (y / c / n * 100) + '%';
 }
-function showDone(id, time, fun) {
-  var name = home.staff.filter(function (s) { return s.id === id; })[0].name;
+function showDone(name, time, action) {
+  var el = $('done'), top = '<div class="nm">' + esc(name) + '</div>';
+  var tm = '<div class="tm"><span>' + time + '</span> ' + ACTION[action] + 'しました</div>';
+  if (action === 'in') {
+    el.innerHTML = '<div>' + top + tm + '</div><div class="mid"><svg class="hanko" viewBox="0 0 200 200" aria-label="出勤"><path d="M100.0 24.0A27 27 0 1 1 148.9 41.8A27 27 0 1 1 174.8 86.8A27 27 0 1 1 165.8 138.0A27 27 0 1 1 126.0 171.4A27 27 0 1 1 74.0 171.4A27 27 0 1 1 34.2 138.0A27 27 0 1 1 25.2 86.8A27 27 0 1 1 51.1 41.8A27 27 0 1 1 100.0 24.0Z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><circle cx="100" cy="100" r="62" fill="none" stroke="currentColor" stroke-width="4"/><text x="100" y="117" text-anchor="middle">出勤</text></svg><div class="logo"><canvas id="base"></canvas><canvas id="piece"></canvas></div><div class="count" id="count"></div></div>' +
+      '<div class="word" id="word">…</div><div class="hint" id="hint">記録しています…</div>';
+  } else if (action === 'out') {
+    el.innerHTML = '<div>' + top + '</div><div class="thanks">お疲れ様でした！</div>' + tm +
+      '<div class="hours" id="hours">今日の勤務時間を計算しています…</div><div class="hint" id="hint">記録しています…</div>';
+  } else {
+    el.innerHTML = '<div>' + top + tm + '</div><div class="hint" id="hint">記録しています…</div>';
+  }
+  el.style.display = 'flex';
+  clearTimeout(doneTimer);
+}
+// 記録できたら、残りを表示して約5秒で戻る
+function finishDone(action, r) {
+  if ($('done').style.display === 'none') return;
+  $('done').querySelector('.tm span').textContent = r.time;
+  $('hint').textContent = '記録できました。画面を押すと、すぐ戻ります';
+  if (action === 'out') $('hours').innerHTML = '今日の勤務　<b>' + dur(r.work) + '</b>';
+  clearTimeout(doneTimer); doneTimer = setTimeout(closeDone, action === 'breakStart' || action === 'breakEnd' ? 3000 : 5000);
+  var fun = r.fun, token = shown;
+  if (!fun) return;
+  $('word').textContent = fun.word;
+  $('count').className = fun.stage === 10 ? 'count full' : 'count';
+  $('count').innerHTML = fun.stage === 10 ? '<b>¡完成！</b>次の出勤は<br>新しいパエリア' : 'パエリア　' + fun.stage + ' / 10<b>完成まであと' + (10 - fun.stage) + '回</b>';
   loadLogo(function () {
-    var el = $('done');
-    el.innerHTML = '<div><div class="nm">' + esc(name) + '</div><div class="tm"><span>' + time + '</span> 出勤しました</div></div>' +
-      '<div class="mid"><div class="hanko">出勤</div><div class="logo"><canvas id="base"></canvas><canvas id="piece"></canvas></div>' +
-      (fun.stage === 10 ? '<div class="count full"><b>¡完成！</b>次の出勤は<br>新しいパエリア</div>' : '<div class="count">パエリア　' + fun.stage + ' / 10<b>完成まであと' + (10 - fun.stage) + '回</b></div>') +
-      '</div><div class="word">' + esc(fun.word) + '</div><div class="hint">画面を押すと、すぐ戻ります</div>';
-    el.style.display = 'flex';
+    if (token !== shown || !$('base')) return;
     paint($('base'), fun.isNew ? fun.stage - 1 : fun.stage, false);
     if (fun.isNew) { paint($('piece'), fun.stage, true); $('piece').style.transformOrigin = center(fun.stage); $('piece').className = 'pop'; }
-    clearTimeout(doneTimer); doneTimer = setTimeout(closeDone, 5000);
   });
 }
 function closeDone() { clearTimeout(doneTimer); $('done').style.display = 'none'; }
@@ -966,7 +1026,11 @@ function copyTotal(n) {
 }
 function excel() {
   call('exportExcel', [auth, month], function (f) {
-    $('link').innerHTML = 'Googleドライブの「給与Excel」に保存しました：<a target="_blank" href="' + esc(f.url) + '">' + esc(f.name) + '</a>';
+    var bin = atob(f.data), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    $('link').innerHTML = 'この端末の「ダウンロード」に保存します。保存されないときは、こちらを押してください：<a id="dl" download="' + esc(f.name) + '" href="' + url + '">' + esc(f.name) + '</a>';
+    $('dl').click();
   });
 }
 
@@ -1031,6 +1095,6 @@ function resetIdle() {
   idle = setTimeout(function () { if (screenName !== 'home' && screenName !== 'key') loadHome(); resetIdle(); }, screenName === 'admin' ? 300000 : 60000);
 }
 ['click', 'input', 'touchstart'].forEach(function (e) { document.addEventListener(e, function () { setTimeout(resetIdle, 0); }); });
-setInterval(function () { if (screenName === 'home' && $('msg').style.display !== 'flex') api('getHome', [key], function (h) { if (screenName === 'home') { home = h; drawHome(); } }, function () {}); }, 60000);
-loadHome(); resetIdle();
+setInterval(function () { if (screenName === 'home' && $('msg').style.display !== 'flex') api('getHome', [key], function (h) { setHome(h); if (screenName === 'home') drawHome(); }, function () {}); }, 60000);
+loadHome(); resetIdle(); loadLogo(function () {});
 </script></body></html>
