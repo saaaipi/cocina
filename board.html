@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cocina uchida 共有ボード</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* 左に売り切れカード、右に申し送り。iPad横向きで2列、スマホでは縦に積む。書き込みは下から出るパネル */
+:root {
+  --bg: #f2efeb; --surface: #ffffff; --ink: #1f1a17; --muted: #6e655d; --line: #e0d9d1;
+  --sold: #a8261c; --sold-bg: #fbe8e4; --sold-line: #efc3bb;
+  --note: #4a5826; --note-bg: #eef0e1; --scrim: rgba(20, 16, 13, .45);
+  --few: #8a5600; --few-bg: #fdf0d3; --few-line: #efd08a; --few-on: #ffffff;
+  --font: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161412; --surface: #211e1b; --ink: #f3eee8; --muted: #a59b91; --line: #38322d;
+    --sold: #ff8c7c; --sold-bg: #3a1e1a; --sold-line: #5a2c25;
+    --note: #c6d18f; --note-bg: #282b1d; --scrim: rgba(0, 0, 0, .6);
+    --few: #f2c25e; --few-bg: #33270e; --few-line: #5c4614; --few-on: #1f1700;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font);
+  font-size: 18px; line-height: 1.6; -webkit-text-size-adjust: 100%;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px));
+}
+.num { font-variant-numeric: tabular-nums; }
+header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid var(--line);
+}
+.shop { font-size: 15px; letter-spacing: .12em; color: var(--muted); font-weight: 500; }
+.title { font-size: 28px; font-weight: 700; line-height: 1.2; margin: 2px 0 0; }
+.right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.clock { font-size: 34px; font-weight: 700; line-height: 1; }
+.updated { font-size: 14px; color: var(--muted); }
+.updated.bad { color: var(--sold); }
+.btn {
+  appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 17px; font-weight: 500; padding: 12px 18px; border-radius: 10px;
+  text-decoration: none; cursor: pointer; min-height: 48px; display: inline-flex; align-items: center; justify-content: center;
+}
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn:focus-visible, .seg button:focus-visible, .chip:focus-visible { outline: 3px solid var(--note); outline-offset: 2px; }
+main { display: grid; gap: 28px; }
+@media (min-width: 900px) { main { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: start; } }
+h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 22px; font-weight: 700; }
+h2 .count { font-size: 16px; font-weight: 500; color: var(--muted); }
+.sold h2 { color: var(--sold); }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.card {
+  background: var(--sold-bg); border: 1px solid var(--sold-line); border-radius: 12px;
+  padding: 14px 16px; min-width: 0; cursor: pointer;
+}
+.card:focus-visible { outline: 3px solid var(--sold); outline-offset: 2px; }
+.card.open { border-color: var(--sold); border-width: 2px; padding: 13px 15px; }
+.card .name { font-size: 26px; font-weight: 700; color: var(--sold); line-height: 1.3; overflow-wrap: anywhere; }
+.card .until { font-size: 16px; font-weight: 500; color: var(--sold); margin-top: 6px; }
+.card .by { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.card .tap { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.confirm { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.confirm .btn { font-size: 16px; padding: 10px 16px; }
+.confirm .go { background: var(--sold); color: #fff; border-color: var(--sold); }
+.few-wrap { margin-bottom: 26px; }
+.few-h { color: var(--few); }
+.fcard {
+  background: var(--few-bg); border: 1px solid var(--few-line); border-radius: 12px;
+  padding: 14px 16px; min-width: 0; cursor: pointer; display: grid; gap: 6px;
+}
+.fcard:focus-visible { outline: 3px solid var(--few); outline-offset: 2px; }
+.fcard.open { border-color: var(--few); border-width: 2px; padding: 13px 15px; }
+.fcard .name { font-size: 24px; font-weight: 700; color: var(--few); line-height: 1.3; overflow-wrap: anywhere; }
+.fcard .left { display: flex; align-items: baseline; gap: 4px; color: var(--few); }
+.fcard .left b { font-size: 46px; line-height: 1; font-weight: 700; }
+.fcard .left span { font-size: 18px; font-weight: 500; }
+.fcard .by { font-size: 14px; color: var(--muted); }
+.minus {
+  appearance: none; font: inherit; font-size: 20px; font-weight: 700; min-height: 56px; border-radius: 10px;
+  border: 0; background: var(--few); color: var(--few-on); cursor: pointer; width: 100%;
+}
+.minus:disabled { opacity: .6; cursor: default; }
+.minus:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.fcard .confirm .go { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.stepper { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; gap: 8px; max-width: 280px; }
+.stepper button {
+  appearance: none; font: inherit; font-size: 26px; font-weight: 700; min-height: 56px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.stepper input { text-align: center; font-size: 26px; font-weight: 700; }
+.seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg button { font-size: 17px; padding: 0 4px; }
+.seg button[aria-pressed="true"].t-few { background: var(--few); border-color: var(--few); color: var(--few-on); }
+.notes { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.note { padding: 14px 16px; border-top: 1px solid var(--line); min-width: 0; }
+.note:first-child { border-top: 0; }
+.note { cursor: pointer; }
+.note:focus-visible { outline: 3px solid var(--note); outline-offset: -3px; }
+.note.open { background: var(--note-bg); }
+.note .confirm .go { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.note.imp { border: 2px solid var(--sold); border-radius: 10px; margin: 6px; background: var(--sold-bg); }
+.note.imp + .note { border-top: 0; }
+.imptag {
+  display: inline-block; font-size: 13px; font-weight: 700; color: #fff; background: var(--sold);
+  padding: 1px 10px; border-radius: 999px; margin-bottom: 6px;
+}
+.ackrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.ackbtn {
+  appearance: none; font: inherit; font-size: 15px; font-weight: 700; min-height: 40px; padding: 6px 14px;
+  border-radius: 999px; border: 1px solid var(--note); background: var(--surface); color: var(--note); cursor: pointer;
+}
+.ackbtn:focus-visible { outline: 3px solid var(--note); outline-offset: 2px; }
+.acks { font-size: 14px; color: var(--muted); }
+.impcheck {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface); cursor: pointer; font-size: 16px;
+}
+.impcheck input { width: 24px; height: 24px; accent-color: var(--sold); flex: none; }
+.impcheck b { color: var(--sold); }
+.note .body { font-size: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note .meta { font-size: 14px; color: var(--muted); margin-top: 4px; }
+.note .tag {
+  display: inline-block; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px;
+  background: var(--note-bg); color: var(--note); margin-right: 6px; vertical-align: 1px;
+}
+.empty { padding: 20px 16px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 17px; }
+.hint { font-size: 14px; color: var(--muted); margin-top: 10px; }
+
+.scrim {
+  position: fixed; inset: 0; background: var(--scrim); z-index: 20;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+@media (min-width: 700px) { .scrim { align-items: center; } }
+.panel {
+  background: var(--bg); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto;
+  border-radius: 16px 16px 0 0; display: grid; gap: 18px;
+  padding: 20px max(18px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+}
+@media (min-width: 700px) { .panel { border-radius: 16px; } }
+.panel h3 { margin: 0; font-size: 22px; }
+.field { display: grid; gap: 8px; }
+.field > label, .field > .label { font-size: 15px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg button {
+  appearance: none; font: inherit; font-size: 18px; font-weight: 700; min-height: 54px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.seg button[aria-pressed="true"].t-sold { background: var(--sold); border-color: var(--sold); color: #fff; }
+.seg button[aria-pressed="true"].t-note { background: var(--note); border-color: var(--note); color: var(--bg); }
+textarea, input[type="text"], input[type="date"], input[type="time"], input[type="number"] {
+  font: inherit; font-size: 18px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; width: 100%; min-height: 52px;
+}
+textarea { min-height: 96px; resize: vertical; }
+textarea:focus, input:focus { outline: 3px solid var(--note); outline-offset: 1px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  appearance: none; font: inherit; font-size: 16px; font-weight: 500; min-height: 46px; padding: 8px 16px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.chip[aria-pressed="true"] { border-color: var(--sold); color: var(--sold); background: var(--sold-bg); }
+.when { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+.small { font-size: 14px; color: var(--muted); }
+.err { font-size: 14px; color: var(--sold); min-height: 1em; }
+.actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--ink); color: var(--bg); padding: 12px 20px; border-radius: 999px; font-size: 16px; z-index: 30;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="shop">COCINA UCHIDA</div>
+    <h1 class="title">共有ボード</h1>
+  </div>
+  <div class="right">
+    <div>
+      <div class="clock num" id="clock">--:--</div>
+      <div class="updated num" id="updated">読み込み中</div>
+    </div>
+    <button class="btn" id="reload" type="button">更新</button>
+    <button class="btn primary" id="openForm" type="button">書き込む</button>
+  </div>
+</header>
+
+<main>
+  <section class="sold">
+    <div id="fewWrap" class="few-wrap" hidden>
+      <h2 class="few-h">残りわずか <span class="count num" id="fewCount"></span></h2>
+      <div id="fewList" class="cards"></div>
+      <div class="hint">ホールは注文が入ったら「−1」を押してください。0になると売り切れに変わります。</div>
+    </div>
+    <h2>売り切れ <span class="count num" id="soldCount"></span></h2>
+    <div id="soldList" class="cards"></div>
+    <div class="hint">カードをタップすると解除できます。解除日時を決めていない売り切れは、その日の営業終わり（朝5時）に自動で消えます。</div>
+  </section>
+  <section>
+    <h2>申し送り <span class="count num" id="noteCount"></span></h2>
+    <div id="noteList"></div>
+    <div class="hint">消すまでずっと表示されます。要らなくなったら、タップして消してください。</div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim" hidden>
+  <form class="panel" id="entry" novalidate>
+    <h3>書き込む</h3>
+    <div class="field">
+      <div class="label">種類</div>
+      <div class="seg">
+        <button type="button" class="t-sold" id="tSold" aria-pressed="true">売り切れ</button>
+        <button type="button" class="t-few" id="tFew" aria-pressed="false">残りわずか</button>
+        <button type="button" class="t-note" id="tNote" aria-pressed="false">申し送り</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="body" id="bodyLabel">商品名</label>
+      <textarea id="body" placeholder="バスクチーズケーキ"></textarea>
+      <div class="small" id="bodyHint">複数あるときは改行して1行に1つずつ書きます。</div>
+    </div>
+    <label class="impcheck" id="impField" hidden>
+      <input type="checkbox" id="important">
+      <span><b>重要</b>　一番上に固定して、赤い枠で目立たせます</span>
+    </label>
+    <div class="field" id="countField" hidden>
+      <label for="count">残りの数（皿）</label>
+      <div class="stepper">
+        <button type="button" id="cMinus" aria-label="1つ減らす">−</button>
+        <input type="number" id="count" inputmode="numeric" min="1" max="99" value="3">
+        <button type="button" id="cPlus" aria-label="1つ増やす">＋</button>
+      </div>
+      <div class="small">数を直したいときは、もう一度ここから正しい数を送れば上書きされます。</div>
+    </div>
+    <div class="field" id="whenField">
+      <div class="label">いつまで売り切れ？</div>
+      <div class="chips">
+        <button type="button" class="chip" id="wToday" aria-pressed="true">今日の営業終わりまで</button>
+        <button type="button" class="chip" id="wPick" aria-pressed="false">日にちを選ぶ</button>
+      </div>
+      <div class="when" id="whenPick" hidden>
+        <input type="date" id="untilDate" aria-label="解除する日">
+        <input type="time" id="untilTime" aria-label="解除する時刻（なくてもOK）">
+      </div>
+      <div class="small" id="whenHint" hidden>時刻を空欄にすると、その日の営業終わりまでになります。</div>
+    </div>
+    <div class="field">
+      <label for="who">名前</label>
+      <input type="text" id="who" placeholder="内田" autocomplete="name">
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="cancel">やめる</button>
+      <button type="submit" class="btn primary" id="send">送信</button>
+    </div>
+  </form>
+</div>
+
+<div class="scrim" id="ackScrim" hidden>
+  <form class="panel" id="ackForm" novalidate>
+    <h3>誰が確認しましたか？</h3>
+    <div class="field">
+      <div class="label">名前をタップ</div>
+      <div class="chips" id="ackChips"></div>
+    </div>
+    <div class="field">
+      <label for="ackName">一覧にないときは入力</label>
+      <input type="text" id="ackName" placeholder="内田" autocomplete="name">
+    </div>
+    <div class="err" id="ackErr" role="alert"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="ackCancel">やめる</button>
+      <button type="submit" class="btn primary" id="ackSend">この名前で確認</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+// Apps Scriptの窓口。下のアドレスに、新しいデプロイのURL（/exec で終わる）が入ります
+var API_URL = 'https://script.google.com/macros/s/AKfycbxgkDuFRo_HxB0Emw1EfUdzU6Civ2WAF-bgdsO2O-eZFvSuoPp1kBFKKEfzwL6WCGe9/exec';
+// 画面とのやりとり。Content-Type を text/plain にすると CORS の事前確認が起きません
+function server(fn, args, onOk, onFail) {
+  fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
+    .then(function (r) { return r.json(); })
+    .then(function (r) { if (r.ok) onOk(r.data); else onFail(); }, function () { onFail(); });
+}
+var DAY_START = 5;
+var NL = String.fromCharCode(10);
+var data = null;
+var lastOk = null;
+var openKey = null;
+var busy = false;
+var entryType = '売り切れ';
+var pickDate = false;
+var sending = false;
+var decBusy = {};
+var SYSTEM_NAMES = ['ボード', 'ボードから解除', '残数0'];
+var staffNames = [];
+var ackTarget = null;
+
+function $(id) { return document.getElementById(id); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function hm(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function ymd(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function bizStart(t) {
+  var d = new Date(t);
+  if (d.getHours() < DAY_START) d.setDate(d.getDate() - 1);
+  d.setHours(DAY_START, 0, 0, 0);
+  return d.getTime();
+}
+function dayLabel(t, now) {
+  var diff = Math.round((bizStart(t) - bizStart(now)) / 86400000);
+  if (diff === 0) return '今日';
+  if (diff === 1) return '明日';
+  if (diff === -1) return '昨日';
+  var d = new Date(t);
+  return (d.getMonth() + 1) + '/' + d.getDate();
+}
+function keyOf(s) { return s.replace(/[ 　]/g, '').toLowerCase(); }
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function compute(rows, now) {
+  rows = rows.slice().sort(function (a, b) { return a[0] - b[0]; });
+  var sold = {};
+  var few = {};
+  var notes = [];
+  var removed = {};
+  var acks = {};
+  var staff = [];
+  rows.forEach(function (r) {
+    var ts = r[0], type = r[1], body = r[2], until = r[3], who = r[4], count = r[5];
+    if (type.indexOf('解除') >= 0) {
+      body.split(NL).forEach(function (line) {
+        line = line.trim();
+        if (line) { delete sold[keyOf(line)]; delete few[keyOf(line)]; }
+      });
+    } else if (type === '残りわずか') {
+      var name = body.split(NL)[0].trim();
+      if (!name || !(count >= 1)) return;
+      var k1 = keyOf(name);
+      delete sold[k1];
+      few[k1] = { name: name, count: count, start: count, ts: ts, who: who, until: bizStart(ts) + 86400000 };
+    } else if (type === '残り-1') {
+      var k2 = keyOf(body.trim());
+      var f = few[k2];
+      if (!f) return;
+      f.count -= 1;
+      if (f.count <= 0) {
+        delete few[k2];
+        sold[k2] = { name: f.name, ts: ts, who: '残数0', until: bizStart(ts) + 86400000, mode: 'today', day: null };
+      }
+    } else if (type === '申し送り削除') {
+      removed[body.trim()] = true;
+    } else if (type === '申し送り確認') {
+      var aid = body.trim();
+      if (!acks[aid]) acks[aid] = [];
+      if (who && acks[aid].indexOf(who) < 0) acks[aid].push(who);
+    } else if (type.indexOf('売り切れ') >= 0) {
+      body.split(NL).forEach(function (line) {
+        line = line.trim();
+        if (!line) return;
+        delete few[keyOf(line)];
+        var u = until, mode = 'explicit', day = null;
+        if (!u) { mode = 'today'; u = bizStart(ts) + 86400000; }
+        else {
+          var d = new Date(u);
+          if (d.getHours() === 0 && d.getMinutes() === 0) {
+            mode = 'day'; day = d.getTime() + 12 * 3600000;
+            d.setDate(d.getDate() + 1); d.setHours(DAY_START, 0, 0, 0);
+            u = d.getTime();
+          }
+        }
+        sold[keyOf(line)] = { name: line, ts: ts, who: who, until: u, mode: mode, day: day };
+      });
+    } else if (type === '申し送り') {
+      if (body) notes.push({ body: body, ts: ts, who: who, id: String(ts), imp: !!r[6] });
+    }
+    if (who && SYSTEM_NAMES.indexOf(who) < 0 && staff.indexOf(who) < 0) staff.push(who);
+  });
+  notes = notes.filter(function (n) { return !removed[n.id]; });
+  notes.forEach(function (n) { n.acks = acks[n.id] || []; });
+  var soldList = Object.keys(sold).map(function (k) { return sold[k]; })
+    .filter(function (s) { return s.until > now; })
+    .sort(function (a, b) { return b.ts - a.ts; });
+  notes.sort(function (a, b) { return (b.imp ? 1 : 0) - (a.imp ? 1 : 0) || b.ts - a.ts; });
+  staff.reverse();
+  var fewList = Object.keys(few).map(function (k) { return few[k]; })
+    .filter(function (f) { return f.until > now; })
+    .sort(function (a, b) { return a.count - b.count || b.ts - a.ts; });
+  return { sold: soldList, few: fewList, notes: notes, staff: staff };
+}
+
+function render() {
+  var now = Date.now();
+  $('clock').textContent = hm(now);
+  if (!data) return;
+  var v = compute(data.rows, now);
+  staffNames = v.staff;
+
+  var fl = $('fewList');
+  fl.textContent = '';
+  $('fewWrap').hidden = !v.few.length;
+  $('fewCount').textContent = v.few.length ? v.few.length + '件' : '';
+  v.few.forEach(function (f) {
+    var k = keyOf(f.name);
+    var ok = 'few:' + k;
+    var isOpen = openKey === ok;
+    var c = el('div', 'fcard' + (isOpen ? ' open' : ''));
+    c.setAttribute('role', 'button');
+    c.setAttribute('tabindex', '0');
+    c.appendChild(el('div', 'name', f.name));
+    var left = el('div', 'left num');
+    left.appendChild(el('span', null, 'あと'));
+    left.appendChild(el('b', null, String(f.count)));
+    left.appendChild(el('span', null, '皿'));
+    c.appendChild(left);
+    c.appendChild(el('div', 'by num', (f.who || '') + '・' + hm(f.ts) + ' に' + f.start + '皿で登録'));
+    if (isOpen) {
+      var box = el('div', 'confirm');
+      var go = el('button', 'btn go', busy ? '消しています…' : '表示を消す');
+      go.type = 'button';
+      go.addEventListener('click', function (e) { e.stopPropagation(); release(f.name); });
+      var no = el('button', 'btn', 'やめる');
+      no.type = 'button';
+      no.addEventListener('click', function (e) { e.stopPropagation(); openKey = null; render(); });
+      box.appendChild(go);
+      box.appendChild(no);
+      c.appendChild(box);
+    } else {
+      var m = el('button', 'minus', decBusy[k] ? '送信中…' : '−1　注文が入った');
+      m.type = 'button';
+      m.disabled = !!decBusy[k];
+      m.addEventListener('click', function (e) { e.stopPropagation(); decrement(f.name, f.count); });
+      c.appendChild(m);
+    }
+    function toggleF() { if (busy) return; openKey = isOpen ? null : ok; render(); }
+    c.addEventListener('click', toggleF);
+    c.addEventListener('keydown', function (e) { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleF(); } });
+    fl.appendChild(c);
+  });
+
+  var sl = $('soldList');
+  sl.textContent = '';
+  $('soldCount').textContent = v.sold.length ? v.sold.length + '件' : '';
+  if (!v.sold.length) {
+    sl.className = '';
+    sl.appendChild(el('div', 'empty', '今は売り切れの商品はありません。'));
+  } else {
+    sl.className = 'cards';
+    v.sold.forEach(function (s) {
+      var k = keyOf(s.name);
+      var isOpen = openKey === k;
+      var c = el('div', 'card' + (isOpen ? ' open' : ''));
+      c.setAttribute('role', 'button');
+      c.setAttribute('tabindex', '0');
+      c.appendChild(el('div', 'name', s.name));
+      var untilText = s.mode === 'explicit'
+        ? '解除 ' + dayLabel(s.until, now) + ' ' + hm(s.until)
+        : s.mode === 'day'
+          ? dayLabel(s.day, now) + 'の営業終わりまで'
+          : '今日の営業終わりまで';
+      c.appendChild(el('div', 'until num', untilText));
+      c.appendChild(el('div', 'by num', (s.who || '') + '・' + dayLabel(s.ts, now) + ' ' + hm(s.ts)));
+      if (isOpen) {
+        var box = el('div', 'confirm');
+        var go = el('button', 'btn go', busy ? '解除しています…' : '解除する');
+        go.type = 'button';
+        go.addEventListener('click', function (e) { e.stopPropagation(); release(s.name); });
+        var no = el('button', 'btn', 'やめる');
+        no.type = 'button';
+        no.addEventListener('click', function (e) { e.stopPropagation(); openKey = null; render(); });
+        box.appendChild(go);
+        box.appendChild(no);
+        c.appendChild(box);
+      } else {
+        c.appendChild(el('div', 'tap', 'タップで解除'));
+      }
+      function toggle() { if (busy) return; openKey = isOpen ? null : k; render(); }
+      c.addEventListener('click', toggle);
+      c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      sl.appendChild(c);
+    });
+  }
+
+  var nl = $('noteList');
+  nl.textContent = '';
+  $('noteCount').textContent = v.notes.length ? v.notes.length + '件' : '';
+  if (!v.notes.length) {
+    nl.className = '';
+    nl.appendChild(el('div', 'empty', '申し送りはまだありません。「書き込む」から送れます。'));
+  } else {
+    nl.className = 'notes';
+    var today = bizStart(now);
+    v.notes.forEach(function (n) {
+      var nk = 'note:' + n.id;
+      var isOpen = openKey === nk;
+      var row = el('div', 'note' + (isOpen ? ' open' : '') + (n.imp ? ' imp' : ''));
+      row.setAttribute('role', 'button');
+      row.setAttribute('tabindex', '0');
+      if (n.imp) row.appendChild(el('div', 'imptag', '重要'));
+      row.appendChild(el('div', 'body', n.body));
+      var meta = el('div', 'meta num');
+      if (n.ts < today) meta.appendChild(el('span', 'tag', dayLabel(n.ts, now)));
+      meta.appendChild(document.createTextNode((n.who || '') + '・' + hm(n.ts)));
+      row.appendChild(meta);
+      var ackRow = el('div', 'ackrow');
+      var ackBtn = el('button', 'ackbtn', '確認しました');
+      ackBtn.type = 'button';
+      ackBtn.addEventListener('click', function (e) { e.stopPropagation(); openAck(n.id); });
+      ackRow.appendChild(ackBtn);
+      ackRow.appendChild(el('span', 'acks', n.acks.length ? '確認：' + n.acks.join('、') : 'まだ誰も確認していません'));
+      row.appendChild(ackRow);
+      if (isOpen) {
+        var box = el('div', 'confirm');
+        var go = el('button', 'btn go', busy ? '消しています…' : 'この申し送りを消す');
+        go.type = 'button';
+        go.addEventListener('click', function (e) { e.stopPropagation(); removeNote(n.id); });
+        var no = el('button', 'btn', 'やめる');
+        no.type = 'button';
+        no.addEventListener('click', function (e) { e.stopPropagation(); openKey = null; render(); });
+        box.appendChild(go);
+        box.appendChild(no);
+        row.appendChild(box);
+      }
+      function toggleN() { if (busy) return; openKey = isOpen ? null : nk; render(); }
+      row.addEventListener('click', toggleN);
+      row.addEventListener('keydown', function (e) { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleN(); } });
+      nl.appendChild(row);
+    });
+  }
+}
+
+function showStatus(ok) {
+  var u = $('updated');
+  if (ok) { u.className = 'updated num'; u.textContent = '最終更新 ' + hm(lastOk); }
+  else {
+    u.className = 'updated num bad';
+    u.textContent = lastOk ? '更新できませんでした（' + hm(lastOk) + ' の内容）' : '読み込めませんでした。通信を確認してください';
+  }
+}
+
+function toast(msg) {
+  var t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(function () { t.hidden = true; }, 2500);
+}
+
+var lastRev = null;
+var loading = false;
+var lastFull = 0;
+
+function applyResult(res) {
+  data = res; lastRev = res.rev; lastOk = Date.now(); lastFull = lastOk;
+  render(); showStatus(true);
+}
+
+function load() {
+  if (loading) return;
+  loading = true;
+  callRetry('getBoard', null, null,
+    function (res) { loading = false; applyResult(res); },
+    function () { loading = false; showStatus(false); render(); });
+}
+
+function check() {
+  if (loading || document.hidden) return;
+  if (Date.now() - lastFull > 60000) { load(); return; }
+  server('getRev', [], function (rev) {
+    if (rev !== lastRev) load();
+    else { lastOk = Date.now(); showStatus(true); }
+  }, function () { showStatus(false); });
+}
+
+function wake() { if (!document.hidden && Date.now() - lastOk > 5000) load(); }
+
+function callRetry(fn, arg1, arg2, onOk, onFail) {
+  var tries = 0, done = false;
+  var guard = setTimeout(function () { if (!done) { done = true; onFail(); } }, 40000);
+  function attempt() {
+    tries++;
+    server(fn, [arg1, arg2], function (res) { if (done) return; done = true; clearTimeout(guard); onOk(res); },
+      function () {
+        if (done) return;
+        if (tries < 3) setTimeout(attempt, tries * 1500);
+        else { done = true; clearTimeout(guard); onFail(); }
+      });
+  }
+  attempt();
+}
+
+function release(name) {
+  if (busy) return;
+  busy = true;
+  render();
+  callRetry('releaseItem', name, null,
+    function (res) { busy = false; openKey = null; applyResult(res); toast('解除しました'); },
+    function () { busy = false; render(); toast('解除できませんでした。通信を確認して、もう一度押してください'); });
+}
+
+function openAck(id) {
+  ackTarget = id;
+  var box = $('ackChips');
+  box.textContent = '';
+  var saved = '';
+  try { saved = localStorage.getItem('board-name') || ''; } catch (e) {}
+  var names = staffNames.slice(0, 24);
+  if (saved && names.indexOf(saved) < 0) names.unshift(saved);
+  if (!names.length) box.appendChild(el('div', 'small', 'まだ名前の記録がありません。下に入力してください。'));
+  names.forEach(function (nm) {
+    var c = el('button', 'chip', nm);
+    c.type = 'button';
+    if (nm === saved) c.setAttribute('aria-pressed', 'true');
+    c.addEventListener('click', function () { sendAck(nm); });
+    box.appendChild(c);
+  });
+  $('ackName').value = '';
+  $('ackErr').textContent = '';
+  $('ackScrim').hidden = false;
+}
+function closeAck() { if (!sending) $('ackScrim').hidden = true; }
+function sendAck(nm) {
+  nm = (nm || '').trim();
+  if (!nm) { $('ackErr').textContent = '名前をタップするか、入力してください'; $('ackName').focus(); return; }
+  if (sending || !ackTarget) return;
+  sending = true;
+  $('ackSend').textContent = '送信しています…';
+  callRetry('ackNote', ackTarget, nm,
+    function (res) {
+      sending = false;
+      $('ackSend').textContent = 'この名前で確認';
+      $('ackScrim').hidden = true;
+      applyResult(res);
+      toast(nm + ' さんの確認を記録しました');
+    },
+    function () {
+      sending = false;
+      $('ackSend').textContent = 'この名前で確認';
+      $('ackErr').textContent = '送信できませんでした。通信を確認して、もう一度押してください';
+    });
+}
+
+function removeNote(id) {
+  if (busy) return;
+  busy = true;
+  render();
+  callRetry('deleteNote', id, null,
+    function (res) { busy = false; openKey = null; applyResult(res); toast('申し送りを消しました'); },
+    function () { busy = false; render(); toast('消せませんでした。通信を確認して、もう一度押してください'); });
+}
+
+function decrement(name, current) {
+  var k = keyOf(name);
+  if (decBusy[k]) return;
+  decBusy[k] = true;
+  render();
+  setTimeout(function () { if (decBusy[k]) { decBusy[k] = false; render(); load(); } }, 40000);
+  server('decrementItem', [name], function (res) {
+    decBusy[k] = false;
+    applyResult(res);
+    toast(current <= 1 ? name + ' は売り切れになりました' : name + ' あと' + (current - 1) + '皿');
+  }, function () {
+    decBusy[k] = false;
+    render();
+    toast('送信できませんでした。もう一度押してください');
+  });
+}
+
+function setType(t) {
+  entryType = t;
+  var sold = t === '売り切れ', fewT = t === '残りわずか', note = t === '申し送り';
+  $('tSold').setAttribute('aria-pressed', sold ? 'true' : 'false');
+  $('tFew').setAttribute('aria-pressed', fewT ? 'true' : 'false');
+  $('tNote').setAttribute('aria-pressed', note ? 'true' : 'false');
+  $('bodyLabel').textContent = note ? '伝えたいこと' : '商品名';
+  $('body').placeholder = note ? '20時に8名様の予約。窓側のテーブルを準備してください' : fewT ? 'イベリコ豚のプランチャ' : 'バスクチーズケーキ';
+  $('body').style.minHeight = fewT ? '52px' : '';
+  $('bodyHint').hidden = !sold;
+  $('countField').hidden = !fewT;
+  $('impField').hidden = !note;
+  $('whenField').hidden = !sold;
+  $('err').textContent = '';
+}
+
+function setWhen(pick) {
+  pickDate = pick;
+  $('wToday').setAttribute('aria-pressed', pick ? 'false' : 'true');
+  $('wPick').setAttribute('aria-pressed', pick ? 'true' : 'false');
+  $('whenPick').hidden = !pick;
+  $('whenHint').hidden = !pick;
+  if (pick && !$('untilDate').value) $('untilDate').value = ymd(Date.now() + 86400000);
+  $('err').textContent = '';
+}
+
+function openForm() {
+  setType('売り切れ');
+  setWhen(false);
+  $('body').value = '';
+  $('untilDate').value = '';
+  $('untilTime').value = '';
+  $('count').value = '3';
+  $('important').checked = false;
+  try { $('who').value = localStorage.getItem('board-name') || ''; } catch (e) {}
+  $('err').textContent = '';
+  $('scrim').hidden = false;
+  setTimeout(function () { $('body').focus(); }, 50);
+}
+function closeForm() { if (!sending) $('scrim').hidden = true; }
+
+function submitEntry(ev) {
+  ev.preventDefault();
+  if (sending) return;
+  var body = $('body').value.trim();
+  var who = $('who').value.trim();
+  var err = $('err');
+  if (!body) { err.textContent = entryType === '売り切れ' ? '商品名を入れてください' : '伝えたいことを入れてください'; $('body').focus(); return; }
+  if (!who) { err.textContent = '名前を入れてください'; $('who').focus(); return; }
+  var count = null;
+  if (entryType === '残りわずか') {
+    if (body.indexOf(NL) >= 0) { err.textContent = '残りわずかは1つずつ送ってください'; $('body').focus(); return; }
+    count = parseInt($('count').value, 10);
+    if (!(count >= 1 && count <= 99)) { err.textContent = '残りの数は1〜99で入れてください'; $('count').focus(); return; }
+  }
+  var until = null;
+  if (entryType === '売り切れ' && pickDate) {
+    var dv = $('untilDate').value;
+    if (!dv) { err.textContent = '日にちを選んでください'; return; }
+    var p = dv.split('-');
+    var tv = $('untilTime').value;
+    var hh = 0, mm = 0;
+    if (tv) { var q = tv.split(':'); hh = parseInt(q[0], 10); mm = parseInt(q[1], 10); }
+    var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10), hh, mm, 0, 0);
+    if (tv && hh === 0 && mm === 0) d.setMinutes(1);
+    until = d.getTime();
+    var end = tv ? until : (function () { var x = new Date(until); x.setDate(x.getDate() + 1); x.setHours(DAY_START, 0, 0, 0); return x.getTime(); })();
+    if (end <= Date.now()) { err.textContent = 'もう過ぎた日時です。選び直してください'; return; }
+  }
+  try { localStorage.setItem('board-name', who); } catch (e) {}
+  sending = true;
+  err.textContent = '';
+  $('send').textContent = '送信しています…';
+  setTimeout(function () {
+    if (sending) { sending = false; $('send').textContent = '送信'; err.textContent = '送信に時間がかかっています。ボードに出ていなければ、もう一度送ってください'; load(); }
+  }, 40000);
+  server('addEntry', [{ type: entryType, body: body, name: who, until: until, count: count, important: entryType === '申し送り' && $('important').checked }], function (res) {
+    sending = false;
+    $('send').textContent = '送信';
+    $('scrim').hidden = true;
+    applyResult(res);
+    toast('送信しました');
+  }, function () {
+    sending = false;
+    $('send').textContent = '送信';
+    err.textContent = '送信できませんでした。通信を確認して、もう一度送ってください';
+  });
+}
+
+$('reload').addEventListener('click', load);
+$('openForm').addEventListener('click', openForm);
+$('cancel').addEventListener('click', closeForm);
+$('scrim').addEventListener('click', function (e) { if (e.target === $('scrim')) closeForm(); });
+$('tSold').addEventListener('click', function () { setType('売り切れ'); });
+$('tNote').addEventListener('click', function () { setType('申し送り'); });
+$('tFew').addEventListener('click', function () { setType('残りわずか'); });
+function bump(d) {
+  var n = parseInt($('count').value, 10);
+  if (isNaN(n)) n = 3;
+  $('count').value = String(Math.min(99, Math.max(1, n + d)));
+  $('err').textContent = '';
+}
+$('cMinus').addEventListener('click', function () { bump(-1); });
+$('cPlus').addEventListener('click', function () { bump(1); });
+$('wToday').addEventListener('click', function () { setWhen(false); });
+$('wPick').addEventListener('click', function () { setWhen(true); });
+$('entry').addEventListener('submit', submitEntry);
+['body', 'who', 'untilDate', 'untilTime'].forEach(function (id) {
+  $(id).addEventListener('input', function () { $('err').textContent = ''; });
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeForm(); closeAck(); } });
+$('ackCancel').addEventListener('click', closeAck);
+$('ackScrim').addEventListener('click', function (e) { if (e.target === $('ackScrim')) closeAck(); });
+$('ackForm').addEventListener('submit', function (e) { e.preventDefault(); sendAck($('ackName').value); });
+$('ackName').addEventListener('input', function () { $('ackErr').textContent = ''; });
+
+render();
+load();
+setInterval(check, 15000);
+setInterval(render, 20000);
+document.addEventListener('visibilitychange', wake);
+window.addEventListener('focus', wake);
+window.addEventListener('pageshow', wake);
+window.addEventListener('online', load);
+</script>
+</body>
+</html>
